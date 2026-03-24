@@ -1,0 +1,282 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Camera, Calendar, Droplets, Plus, Trash2, Edit3, Save, X, Image as ImageIcon } from 'lucide-react';
+// --- Interfaces ---
+interface Plant {
+id: string;
+name: string;
+imageUri: string | null;
+lastWateredDate: string; // ISO format (YYYY-MM-DD)
+memo: string;
+}
+const App: React.FC = () => {
+const [plants, setPlants] = useState<Plant[]>([]);
+const [isAdding, setIsAdding] = useState(false);
+const [editingMemoId, setEditingMemoId] = useState<string | null>(null);
+const [editingDateId, setEditingDateId] = useState<string | null>(null);
+const [tempMemo, setTempMemo] = useState('');
+// New Plant Form State
+const [newName, setNewName] = useState('');
+const [newDate, setNewDate] = useState(new Date().toISOString().split('T')[0]);
+const [newMemo, setNewMemo] = useState('');
+const [newImage, setNewImage] = useState<string | null>(null);
+const fileInputRef = useRef(null);
+const editFileInputRef = useRef(null);
+const [activeEditId, setActiveEditId] = useState<string | null>(null);
+// Initial Data
+useEffect(() => {
+const saved = [
+{
+id: '1',
+name: '거실 몬스테라',
+imageUri: 'https://images.unsplash.com/photo-1614594975525-e45190c55d0b?w=400&q=80',
+lastWateredDate: '2024-02-10',
+memo: '직사광선 피하기, 잎 닦아주기'
+},
+{
+id: '2',
+name: '베란다 선인장',
+imageUri: 'https://images.unsplash.com/photo-1520302630591-fd1c66edc19d?w=400&q=80',
+lastWateredDate: '2024-03-15',
+memo: '겨울철에는 물 적게 주기'
+}
+ ];
+setPlants(saved);
+}, []);
+const handleImageUpload = (e: React.ChangeEvent, isNew: boolean, id?: string) => {
+const file = e.target.files?.[0];
+if (file) {
+const reader = new FileReader();
+reader.onloadend = () => {
+const base64String = reader.result as string;
+if (isNew) {
+setNewImage(base64String);
+} else if (id) {
+setPlants(plants.map(p => p.id === id ? { ...p, imageUri: base64String } : p));
+}
+};
+reader.readAsDataURL(file);
+}
+};
+const calculateElapsedDays = (dateStr: string) => {
+const lastDate = new Date(dateStr);
+const today = new Date();
+today.setHours(0, 0, 0, 0);
+lastDate.setHours(0, 0, 0, 0);
+const diffTime = today.getTime() - lastDate.getTime();
+return Math.floor(diffTime / (1000 * 60 * 60 * 24));
+};
+const getStatusColor = (days: number) => {
+if (days >= 50) return 'text-red-600 bg-red-50 border-red-200';
+if (days >= 30) return 'text-orange-600 bg-orange-50 border-orange-200';
+return 'text-emerald-600 bg-emerald-50 border-emerald-200';
+};
+const addPlant = () => {
+if (!newName) return;
+const plant: Plant = {
+id: Date.now().toString(),
+name: newName,
+imageUri: newImage || 'https://images.unsplash.com/photo-1459411552884-841db9b3cc2a?w=400&q=80',
+lastWateredDate: newDate,
+memo: newMemo
+};
+setPlants([plant, ...plants]);
+setNewName('');
+setNewMemo('');
+setNewImage(null);
+setIsAdding(false);
+};
+const deletePlant = (id: string) => {
+setPlants(plants.filter(p => p.id !== id));
+};
+const updateWateringDate = (id: string, date: string) => {
+setPlants(plants.map(p => p.id === id ? { ...p, lastWateredDate: date } : p));
+setEditingDateId(null);
+};
+const updateWateringToToday = (id: string) => {
+const today = new Date().toISOString().split('T')[0];
+updateWateringDate(id, today);
+};
+const startEditMemo = (plant: Plant) => {
+setEditingMemoId(plant.id);
+setTempMemo(plant.memo);
+};
+const saveMemo = (id: string) => {
+setPlants(plants.map(p => p.id === id ? { ...p, memo: tempMemo } : p));
+setEditingMemoId(null);
+};
+return (
+
+{/* Hidden File Inputs /}
+<input
+type="file"
+ref={fileInputRef}
+className="hidden"
+accept="image/"
+onChange={(e) => handleImageUpload(e, true)}
+/>
+<input
+type="file"
+ref={editFileInputRef}
+className="hidden"
+accept="image/*"
+onChange={(e) => handleImageUpload(e, false, activeEditId || undefined)}
+/>
+{/* Header */}
+
+Plant_water
+
+관리중인 식물: {plants.length}개
+
+<button
+onClick={() => setIsAdding(true)}
+className="bg-emerald-600 text-white px-4 py-2 rounded-full flex items-center gap-2 hover:bg-emerald-700 transition-all font-bold shadow-md shadow-emerald-100"
+>
+<Plus size={18} />
+추가
+
+{/* Add Form /}
+{isAdding && (
+
+새 식물 등록
+<button onClick={() => setIsAdding(false)} className="text-gray-400"><X size={20}/>
+
+{/ Image Upload for New Plant */}
+<div
+onClick={() => fileInputRef.current?.click()}
+className="w-full h-40 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200 flex flex-col items-center justify-center cursor-pointer hover:bg-gray-100 transition-all overflow-hidden"
+>
+{newImage ? (
+<img src={newImage} alt="Preview" className="w-full h-full object-cover" />
+) : (
+<>
+<Camera size={32} className="text-gray-400 mb-2" />
+사진 업로드하기
+</>
+)}
+<input
+placeholder="식물 이름 (예: 행운목)"
+className="w-full p-4 bg-gray-50 rounded-2xl border-none focus:ring-2 focus:ring-emerald-500"
+value={newName}
+onChange={(e) => setNewName(e.target.value)}
+/>
+
+마지막 물 준 날짜
+<input
+type="date"
+className="w-full p-4 bg-gray-50 rounded-2xl border-none focus:ring-2 focus:ring-emerald-500"
+value={newDate}
+onChange={(e) => setNewDate(e.target.value)}
+/>
+
+<textarea
+placeholder="메모를 입력하세요 (관리법 등)"
+className="w-full p-4 bg-gray-50 rounded-2xl border-none focus:ring-2 focus:ring-emerald-500 h-24 resize-none"
+value={newMemo}
+onChange={(e) => setNewMemo(e.target.value)}
+/>
+<button
+onClick={addPlant}
+className="w-full py-4 bg-emerald-600 text-white rounded-2xl font-bold text-lg hover:bg-emerald-700 transition-colors"
+>
+등록 완료
+
+)}
+{/* Plant Cards Container */}
+
+{plants.length === 0 && !isAdding && (
+
+아직 등록된 식물이 없습니다.
+
+)}
+{plants.map(plant => {
+const days = calculateElapsedDays(plant.lastWateredDate);
+const statusStyle = getStatusColor(days);
+return (
+<div key={plant.id} className="bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-hidden group transition-all hover:shadow-lg">
+
+{/* Image Section with Upload Trigger */}
+<div
+className="relative w-full sm:w-48 h-48 cursor-pointer overflow-hidden group/img"
+onClick={() => {
+setActiveEditId(plant.id);
+editFileInputRef.current?.click();
+}}
+>
+<img
+src={plant.imageUri || ''}
+className="w-full h-full object-cover transition-transform group-hover/img:scale-110"
+alt={plant.name}
+/>
+
+<ImageIcon className="text-white" size={24} />
+
+<div className={absolute top-4 left-4 px-3 py-1 rounded-full border text-xs font-bold shadow-sm backdrop-blur-md transition-colors duration-500 ${statusStyle}}>
+D+{days}
+
+{/* Content Section */}
+
+{plant.name}
+
+<button onClick={() => deletePlant(plant.id)} className="text-gray-200 hover:text-red-400 transition-colors">
+<Trash2 size={18} />
+
+{/* Last Watered Date Editable */}
+
+{editingDateId === plant.id ? (
+
+<input
+type="date"
+className="text-sm p-1 bg-gray-50 rounded border-emerald-200 focus:ring-1 focus:ring-emerald-500 border"
+value={plant.lastWateredDate}
+onChange={(e) => updateWateringDate(plant.id, e.target.value)}
+onBlur={() => setEditingDateId(null)}
+autoFocus
+/>
+
+) : (
+<div
+className="flex items-center gap-2 text-sm text-gray-500 cursor-pointer hover:text-emerald-600 transition-colors"
+onClick={() => setEditingDateId(plant.id)}
+title="날짜 수정하기"
+>
+<Calendar size={14} />
+마지막: {plant.lastWateredDate}
+<Edit3 size={12} className="opacity-0 group-hover/date:opacity-100 transition-opacity" />
+
+)}
+{/* Memo Area */}
+
+{editingMemoId === plant.id ? (
+
+<textarea
+className="w-full bg-transparent border-none focus:ring-0 text-sm p-0 resize-none h-12"
+value={tempMemo}
+onChange={(e) => setTempMemo(e.target.value)}
+autoFocus
+/>
+
+<button onClick={() => setEditingMemoId(null)} className="p-1 text-gray-400"><X size={16}/>
+<button onClick={() => saveMemo(plant.id)} className="p-1 text-emerald-600"><Save size={16}/>
+
+) : (
+<div className="flex justify-between items-start cursor-pointer" onClick={() => startEditMemo(plant)}>
+
+{plant.memo || "탭하여 메모 추가..."}
+
+<Edit3 size={14} className="text-gray-300 opacity-0 group-hover/memo:opacity-100 transition-opacity" />
+
+)}
+
+<button
+onClick={() => updateWateringToToday(plant.id)}
+className="flex-1 bg-emerald-600 text-white py-3 rounded-2xl font-bold flex items-center justify-center gap-2 hover:bg-emerald-700 active:scale-95 transition-all shadow-lg shadow-emerald-50"
+>
+<Droplets size={18} />
+방금 물 줬어요
+
+);
+})}
+
+);
+};
+export default App;
